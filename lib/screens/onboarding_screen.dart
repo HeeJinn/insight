@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +9,22 @@ import '../providers/app_state_provider.dart';
 import '../ui/insight_ui.dart';
 
 enum _Step { welcome, pin, done }
+
+/// Plays [effects] on [child], or shows it still when Reduce Motion is on.
+Widget _motion(
+  BuildContext context,
+  Widget child,
+  Animate Function(Animate) effects,
+) => MediaQuery.disableAnimationsOf(context) ? child : effects(child.animate());
+
+/// The shared entrance: fade and rise, staggered by [order].
+Widget _enter(BuildContext context, Widget child, int order) => _motion(
+  context,
+  child,
+  (a) => a
+      .fadeIn(delay: (70 * order).ms, duration: 420.ms)
+      .slideY(begin: 0.25, curve: Curves.easeOutCubic),
+);
 
 /// First-run setup, like Apple's setup assistant: what Insight does with a
 /// Data & Privacy note, the admin PIN, and a short confirmation.
@@ -108,10 +125,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       _Step.pin => _Page(
         key: const ValueKey(_Step.pin),
-        hero: Icon(
-          CupertinoIcons.lock_fill,
-          size: 64,
-          color: InsightColors.accent.resolveFrom(context),
+        hero: _motion(
+          context,
+          Icon(
+            CupertinoIcons.lock_fill,
+            size: 64,
+            color: InsightColors.accent.resolveFrom(context),
+          ),
+          // A little wiggle once it lands, like a lock being tried.
+          (a) => a.shake(delay: 550.ms, duration: 500.ms, hz: 3, rotation: 0.1),
         ),
         title: 'Create an Admin PIN',
         message:
@@ -233,52 +255,80 @@ class _Page extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 28),
-                      Center(child: hero),
-                      const SizedBox(height: 20),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: InsightText.largeTitle.copyWith(
-                          color: InsightColors.label.resolveFrom(context),
+                      Center(
+                        child: _motion(
+                          context,
+                          hero,
+                          (a) => a
+                              .fadeIn(duration: 400.ms)
+                              .scaleXY(
+                                begin: 0.6,
+                                duration: 650.ms,
+                                curve: Curves.easeOutBack,
+                              ),
                         ),
+                      ),
+                      const SizedBox(height: 20),
+                      _enter(
+                        context,
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: InsightText.largeTitle.copyWith(
+                            color: InsightColors.label.resolveFrom(context),
+                          ),
+                        ),
+                        1,
                       ),
                       if (message != null) ...[
                         const SizedBox(height: 8),
-                        Text(
-                          message!,
-                          textAlign: TextAlign.center,
-                          style: InsightText.body.copyWith(
-                            color: InsightColors.secondaryLabel.resolveFrom(
-                              context,
+                        _enter(
+                          context,
+                          Text(
+                            message!,
+                            textAlign: TextAlign.center,
+                            style: InsightText.body.copyWith(
+                              color: InsightColors.secondaryLabel.resolveFrom(
+                                context,
+                              ),
                             ),
                           ),
+                          2,
                         ),
                       ],
                       if (content != null) ...[
                         const SizedBox(height: 28),
-                        content!,
+                        _enter(context, content!, 3),
                       ],
                     ],
                   ),
                 ),
               ),
-              ?footer,
+              if (footer != null) _enter(context, footer!, 6),
               const SizedBox(height: 12),
-              CupertinoButton.filled(
-                sizeStyle: CupertinoButtonSize.large,
-                borderRadius: BorderRadius.circular(InsightRadii.capsule),
-                onPressed: primary.$2,
-                child: Text(primary.$1),
+              _enter(
+                context,
+                CupertinoButton.filled(
+                  sizeStyle: CupertinoButtonSize.large,
+                  borderRadius: BorderRadius.circular(InsightRadii.capsule),
+                  onPressed: primary.$2,
+                  child: Text(primary.$1),
+                ),
+                7,
               ),
               if (secondary != null)
-                CupertinoButton(
-                  onPressed: secondary!.$2,
-                  child: Text(
-                    secondary!.$1,
-                    style: InsightText.body.copyWith(
-                      color: InsightColors.accent.resolveFrom(context),
+                _enter(
+                  context,
+                  CupertinoButton(
+                    onPressed: secondary!.$2,
+                    child: Text(
+                      secondary!.$1,
+                      style: InsightText.body.copyWith(
+                        color: InsightColors.accent.resolveFrom(context),
+                      ),
                     ),
                   ),
+                  7,
                 )
               else
                 const SizedBox(height: 44),
@@ -295,9 +345,22 @@ class _AppMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(22),
-      child: Image.asset('assets/branding/app_icon.png', width: 88, height: 88),
+    return _motion(
+      context,
+      ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(22),
+        child: Image.asset(
+          'assets/branding/app_icon.png',
+          width: 88,
+          height: 88,
+        ),
+      ),
+      // One glint across the icon once it has popped in.
+      (a) => a.shimmer(
+        delay: 700.ms,
+        duration: 1100.ms,
+        color: const Color(0x66FFFFFF),
+      ),
     );
   }
 }
@@ -308,29 +371,40 @@ class _FeatureList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    const rows = [
+      _Feature(
+        icon: CupertinoIcons.viewfinder,
+        title: 'Check In by Looking',
+        detail:
+            'Students look at the camera by the door. No ID cards, no '
+            'sign-in sheet.',
+      ),
+      _Feature(
+        icon: CupertinoIcons.clock_fill,
+        title: 'Late Arrivals Marked',
+        detail:
+            'Check-ins are matched to your class schedule, so lateness is '
+            'recorded for you.',
+      ),
+      _Feature(
+        icon: CupertinoIcons.doc_text_fill,
+        title: 'Records You Can Export',
+        detail:
+            'Review attendance by class or student, and save it as a CSV '
+            'file.',
+      ),
+    ];
+    // Rows slide in one after another, after the title settles.
+    return Column(
       children: [
-        _Feature(
-          icon: CupertinoIcons.viewfinder,
-          title: 'Check In by Looking',
-          detail:
-              'Students look at the camera by the door. No ID cards, no '
-              'sign-in sheet.',
-        ),
-        _Feature(
-          icon: CupertinoIcons.clock_fill,
-          title: 'Late Arrivals Marked',
-          detail:
-              'Check-ins are matched to your class schedule, so lateness is '
-              'recorded for you.',
-        ),
-        _Feature(
-          icon: CupertinoIcons.doc_text_fill,
-          title: 'Records You Can Export',
-          detail:
-              'Review attendance by class or student, and save it as a CSV '
-              'file.',
-        ),
+        for (final (i, row) in rows.indexed)
+          _motion(
+            context,
+            row,
+            (a) => a
+                .fadeIn(delay: (260 + 90 * i).ms, duration: 400.ms)
+                .slideX(begin: 0.12, curve: Curves.easeOutCubic),
+          ),
       ],
     );
   }
@@ -497,21 +571,28 @@ class _PinFields extends StatelessWidget {
           ),
         ),
         if (error != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: [
-                Icon(
-                  CupertinoIcons.exclamationmark_circle_fill,
-                  size: 15,
-                  color: danger,
+          KeyedSubtree(
+            key: ValueKey(error), // a new error shakes again
+            child: _motion(
+              context,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: [
+                    Icon(
+                      CupertinoIcons.exclamationmark_circle_fill,
+                      size: 15,
+                      color: danger,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      error!,
+                      style: InsightText.footnote.copyWith(color: danger),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  error!,
-                  style: InsightText.footnote.copyWith(color: danger),
-                ),
-              ],
+              ),
+              (a) => a.shakeX(duration: 400.ms, hz: 5, amount: 5),
             ),
           ),
       ],
