@@ -85,6 +85,22 @@ class SessionsController extends StateNotifier<List<SessionEntry>> {
     await _persist(next);
   }
 
+  /// Puts [studentId] on, or takes them off, one session's class list.
+  Future<void> setStudent(String sessionId, String studentId, bool on) async {
+    final next = [
+      for (final s in state)
+        s.id != sessionId
+            ? s
+            : s.copyWith(
+                studentIds: on
+                    ? {...s.studentIds, studentId}
+                    : ({...s.studentIds}..remove(studentId)),
+              ),
+    ];
+    state = next;
+    await _persist(next);
+  }
+
   Future<void> removeSession(String id) async {
     final next = state.where((s) => s.id != id).toList(growable: false);
     state = next;

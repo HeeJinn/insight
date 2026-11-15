@@ -44,6 +44,9 @@ class TestData {
       startMinuteOfDay: (minute - 20).clamp(0, 1439),
       endMinuteOfDay: (minute + 60).clamp(0, 1439),
       expected: 12,
+      studentIds: {
+        for (var i = 0; i < 12; i++) 's${i.toString().padLeft(2, '0')}',
+      },
     );
     // A current-model embedding is 192 values; the last student gets an
     // old-length one so they show as needing re-enrollment.

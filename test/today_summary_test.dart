@@ -18,6 +18,7 @@ void main() {
     startMinuteOfDay: 9 * 60,
     endMinuteOfDay: 10 * 60 + 30,
     expected: 30,
+    studentIds: {'s1', 's2', 's3'},
   );
   const cs102 = SessionEntry(
     id: 'b',
@@ -60,7 +61,7 @@ void main() {
       expect(summary.active?.id, 'a');
       expect(summary.next?.id, 'b');
       expect(summary.presentNow, 2);
-      expect(summary.expectedNow, 30);
+      expect(summary.expectedNow, 3);
       expect(summary.lateToday, 1, reason: '9:20 is past the 15-minute grace');
       expect(summary.checkedInToday, 2);
       expect(summary.averageScanMs, 400);
@@ -87,7 +88,7 @@ void main() {
           ),
         ],
       );
-      expect(summary.expectedNow, 2, reason: 'the list, not the typed 30');
+      expect(summary.expectedNow, 2);
       expect(summary.notCheckedIn.map((s) => s.id), ['s2']);
     });
 

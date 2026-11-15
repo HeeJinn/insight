@@ -436,7 +436,11 @@ class _CameraScannerState extends ConsumerState<CameraScanner>
     _consecutiveUnknown = 0;
     final now = DateTime.now();
     final session = activeSessionAt(ref.read(sessionsProvider), now);
-    final offList = session != null && !session.admits(recognized);
+    final student = widget.studentsBox.values
+        .where((s) => s.id == recognized)
+        .firstOrNull;
+    final offList =
+        session != null && (student == null || !session.admits(student));
     var existing = offList ? null : _existingRecord(recognized, session?.title);
 
     // Only a check-in that would be recorded needs the liveness turn; the
@@ -452,9 +456,6 @@ class _CameraScannerState extends ConsumerState<CameraScanner>
     if (now.difference(_lastRecognitionAt) <= _recognitionCooldown) return;
     _lastRecognitionAt = now;
 
-    final student = widget.studentsBox.values
-        .where((s) => s.id == recognized)
-        .firstOrNull;
     if (offList) {
       widget.onEvent(
         ScanEvent(ScanEventKind.notOnClassList, student: student, at: now),

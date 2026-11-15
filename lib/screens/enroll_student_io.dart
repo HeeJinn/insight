@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/student.dart';
 import '../providers/hive_provider.dart';
+import '../providers/sessions_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/captured_file_cleanup.dart';
 import '../services/face_processor.dart';
@@ -38,6 +40,9 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
   final _idFocus = FocusNode();
   String? _program;
   int? _yearLevel;
+
+  /// Sessions ticked beyond the section's own, by id.
+  final _subjects = <String>{};
   late _Step _step = widget.student == null ? _Step.details : _Step.face;
   String? _detailsError;
   String? _savedName;
@@ -49,6 +54,8 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
     super.initState();
     _name.addListener(_onDetailsChanged);
     _id.addListener(_onDetailsChanged);
+    // The section decides which subjects show as included.
+    _section.addListener(_onDetailsChanged);
   }
 
   @override
@@ -114,13 +121,14 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
 
       // Two profiles for one face would let either record check that
       // person in, so a face that already matches someone needs a yes.
+      // Only the straight-on photo, at a stricter bar than the kiosk's:
+      // turned/tilted shots of different people often land close together.
       final box = await ref.read(studentsBoxProvider.future);
       final others = box.values.where((s) => s.id != existing?.id).toList();
       final twinId = await processor.recognizeStudent(
         others,
         embeddings.first,
-        threshold: ref.read(recognitionThresholdProvider),
-        alternateEmbeddings: embeddings.skip(1),
+        threshold: math.min(ref.read(recognitionThresholdProvider), 0.8),
       );
       final twin = twinId == null ? null : box.get(twinId);
       if (twin != null && !await _confirmDuplicate(twin)) {
@@ -143,6 +151,10 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
           section: cleanSection(_section.text),
         );
         await box.put(student.id, student);
+        final sessions = ref.read(sessionsProvider.notifier);
+        for (final id in _subjects) {
+          await sessions.setStudent(id, student.id, true);
+        }
         _savedName = student.name;
       }
       if (!mounted) return;
@@ -261,6 +273,7 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
     _name.clear();
     _id.clear();
     setState(() {
+      _subjects.clear();
       _savedName = null;
       _step = _Step.details;
     });
@@ -277,6 +290,9 @@ class _EnrollStudentScreenState extends ConsumerState<EnrollStudentScreen> {
         section: _section,
         program: _program,
         yearLevel: _yearLevel,
+        subjects: _subjects,
+        onToggleSubject: (id, on) =>
+            setState(() => on ? _subjects.add(id) : _subjects.remove(id)),
         onPickProgram: _chooseProgram,
         onPickYearLevel: _chooseYearLevel,
         error: _detailsError,
@@ -350,6 +366,8 @@ class _DetailsStep extends StatelessWidget {
     required this.section,
     required this.program,
     required this.yearLevel,
+    required this.subjects,
+    required this.onToggleSubject,
     required this.onPickProgram,
     required this.onPickYearLevel,
     required this.error,
@@ -363,6 +381,8 @@ class _DetailsStep extends StatelessWidget {
   final TextEditingController section;
   final String? program;
   final int? yearLevel;
+  final Set<String> subjects;
+  final void Function(String sessionId, bool on) onToggleSubject;
   final VoidCallback onPickProgram;
   final VoidCallback onPickYearLevel;
   final String? error;
@@ -486,6 +506,16 @@ class _DetailsStep extends StatelessWidget {
                       onSubmitted: (_) => onContinue(),
                     ),
                   ],
+                ),
+                SubjectsSection(
+                  group: groupLabelOf(
+                    program,
+                    yearLevel,
+                    cleanSection(section.text),
+                  ),
+                  picked: subjects,
+                  onToggle: onToggleSubject,
+                  margin: EdgeInsets.zero,
                 ),
                 if (error != null)
                   Padding(

@@ -57,15 +57,39 @@ void main() {
     });
 
     test('a class list limits who checks in and sets the headcount', () {
-      expect(mwf.admits('anyone'), isTrue, reason: 'no list: everyone');
-      expect(mwf.headcount(40), 40);
-      expect(mwf.copyWith(expected: 25).headcount(40), 25, reason: 'legacy');
+      Student student(String id, [String? section]) => Student(
+        id: id,
+        name: id,
+        embeddings: [],
+        program: section == null ? null : 'BS Nursing',
+        yearLevel: section == null ? null : 2,
+        section: section,
+      );
+      const nursing2b = 'BS Nursing · 2nd Year · Section B';
+      final s1 = student('s1');
+      final inB = student('s2', 'B');
+      final inA = student('s3', 'A');
+      final all = [s1, inB, inA];
 
-      final listed = mwf.copyWith(studentIds: {'s1', 's2'});
-      expect(listed.admits('s1'), isTrue);
-      expect(listed.admits('s3'), isFalse);
-      expect(listed.copyWith(expected: 25).headcount(40), 2);
-      expect(SessionEntry.fromJson(listed.toJson()).studentIds, {'s1', 's2'});
+      expect(mwf.hasClassList, isFalse);
+      expect(mwf.admits(s1), isFalse, reason: 'no list: nobody');
+      expect(mwf.copyWith(expected: 25).headcount(all), 0);
+
+      final listed = mwf.copyWith(sections: {nursing2b}, studentIds: {'s1'});
+      expect(listed.hasClassList, isTrue);
+      expect(listed.admits(s1), isTrue, reason: 'listed individually');
+      expect(listed.admits(inB), isTrue, reason: 'their section is listed');
+      expect(listed.admits(inA), isFalse);
+      expect(listed.headcount(all), 2);
+      expect(
+        listed.copyWith(studentIds: {}).admits(student('new', 'B')),
+        isTrue,
+        reason: 'enrolled into the section later',
+      );
+
+      final back = SessionEntry.fromJson(listed.toJson());
+      expect(back.sections, {nursing2b});
+      expect(back.studentIds, {'s1'});
     });
 
     test('occurs on its weekdays, or only on its date', () {
@@ -177,6 +201,16 @@ void main() {
       ]);
       await sessions.removeStudent('s1');
       expect(sessions.state.single.studentIds, {'s2'});
+    });
+
+    test('a student is ticked into and out of one session', () async {
+      final lab = SessionEntry.fromJson({...mwf.toJson(), 'id': 'lab'});
+      final sessions = FixedSessions([mwf, lab]);
+      await sessions.setStudent('lab', 's1', true);
+      expect(sessions.state.first.studentIds, isEmpty);
+      expect(sessions.state.last.studentIds, {'s1'});
+      await sessions.setStudent('lab', 's1', false);
+      expect(sessions.state.last.studentIds, isEmpty);
     });
 
     for (final (name, size) in testSizes) {
@@ -311,7 +345,7 @@ void main() {
       await tapRow(label);
       expect(find.text('2 Students'), findsOneWidget);
       await tapRow(label);
-      expect(find.text('Everyone'), findsOneWidget);
+      expect(find.text('No One'), findsOneWidget);
       await tapRow(label);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -322,7 +356,8 @@ void main() {
       final saved = container
           .read(sessionsProvider)
           .firstWhere((s) => s.title == 'Anatomy');
-      expect(saved.studentIds, {'n1', 'n2'});
+      expect(saved.sections, {label}, reason: 'the section, not a snapshot');
+      expect(saved.studentIds, isEmpty);
     });
 
     testWidgets('Start Now drafts a one-time session from now', (tester) async {

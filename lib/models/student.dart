@@ -69,12 +69,17 @@ class Student extends HiveObject {
   });
 
   /// "BS Nursing · 2nd Year · Section B", or null when none are set.
-  String? get groupLabel {
-    final parts = [
-      ?program,
-      if (yearLevel != null) yearLevelLabel(yearLevel!),
-      if (section != null) 'Section $section',
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
+  /// Sessions store this text to name a section, so changing its format
+  /// would drop every section from their class lists.
+  String? get groupLabel => groupLabelOf(program, yearLevel, section);
+}
+
+/// [Student.groupLabel] for a student who isn't saved yet.
+String? groupLabelOf(String? program, int? yearLevel, String? section) {
+  final parts = [
+    ?program,
+    if (yearLevel != null) yearLevelLabel(yearLevel),
+    if (section != null) 'Section $section',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

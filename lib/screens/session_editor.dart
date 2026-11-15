@@ -63,6 +63,7 @@ class _SessionEditor extends ConsumerStatefulWidget {
 class _SessionEditorState extends ConsumerState<_SessionEditor> {
   late final TextEditingController _title;
   late final TextEditingController _room;
+  late Set<String> _sections;
   late Set<String> _studentIds;
   late _Repeat _repeat;
   late Set<int> _weekdays;
@@ -81,6 +82,7 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
     final now = DateTime.now();
     _title = TextEditingController(text: s?.title ?? '')..addListener(_rebuild);
     _room = TextEditingController(text: s?.room ?? '');
+    _sections = {...?s?.sections};
     _studentIds = {...?s?.studentIds};
     _repeat = s?.isOneOff ?? false ? _Repeat.once : _Repeat.weekly;
     // New weekly sessions default to weekdays. A session saved before
@@ -127,6 +129,7 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
       weekdays: _repeat == _Repeat.weekly ? _weekdays : SessionEntry.everyDay,
       date: _repeat == _Repeat.once ? _date : null,
       lateAfterMinutes: _lateAfter,
+      sections: _sections,
       studentIds: _studentIds,
     );
   }
@@ -215,7 +218,13 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
     for (final s in students) {
       groups[s.groupLabel]?.add(s.id);
     }
-    final groupNames = groups.keys.toList()..sort();
+    // A listed section stays visible after its last student leaves.
+    final groupNames = {...groups.keys, ..._sections}.toList()..sort();
+    final onList = students
+        .where(
+          (s) => _sections.contains(s.groupLabel) || _studentIds.contains(s.id),
+        )
+        .length;
     final runningNow =
         existing != null &&
         existing.occursOn(now) &&
@@ -374,8 +383,8 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
             dividerInset: 16,
             footer:
                 'Check-ins after the late cutoff are marked Late. Only '
-                'students on the class list can check in; with no list, '
-                'everyone enrolled can.',
+                'students on the class list can check in. Students enrolled '
+                'into a listed section later join it automatically.',
             children: [
               _LateAfterRow(
                 value: _lateAfter,
@@ -383,21 +392,16 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
               ),
               _PickerRow(
                 title: 'Class List',
-                value: switch (_studentIds.length) {
-                  0 => 'Everyone',
+                value: switch (onList) {
+                  0 => _sections.isEmpty ? 'No One' : 'No Students Yet',
                   1 => '1 Student',
                   final n => '$n Students',
                 },
+                invalid: _sections.isEmpty && _studentIds.isEmpty,
                 open: _picker == _Picker.classList,
                 onTap: () => _togglePicker(_Picker.classList),
               ),
               if (_picker == _Picker.classList) ...[
-                InsightRow(
-                  title: 'Everyone Enrolled',
-                  showChevron: false,
-                  trailing: _check(_studentIds.isEmpty),
-                  onTap: () => setState(() => _studentIds = {}),
-                ),
                 for (final g in groupNames)
                   InsightRow(
                     leading: SymbolBadge(
@@ -405,18 +409,16 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
                       InsightColors.accent.resolveFrom(context),
                     ),
                     title: g,
-                    subtitle: groups[g]!.length == 1
+                    subtitle: groups[g]?.length == 1
                         ? '1 student'
-                        : '${groups[g]!.length} students',
+                        : '${groups[g]?.length ?? 0} students',
                     showChevron: false,
-                    trailing: _check(_studentIds.containsAll(groups[g]!)),
+                    trailing: _check(_sections.contains(g)),
                     onTap: () {
                       HapticFeedback.selectionClick();
-                      final ids = groups[g]!;
                       setState(() {
-                        _studentIds = _studentIds.containsAll(ids)
-                            ? _studentIds.difference(ids)
-                            : _studentIds.union(ids);
+                        _sections = {..._sections};
+                        if (!_sections.remove(g)) _sections.add(g);
                       });
                     },
                   ),
@@ -426,13 +428,22 @@ class _SessionEditorState extends ConsumerState<_SessionEditor> {
                     title: s.name,
                     subtitle: s.id,
                     showChevron: false,
-                    trailing: _check(_studentIds.contains(s.id)),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        if (!_studentIds.remove(s.id)) _studentIds.add(s.id);
-                      });
-                    },
+                    trailing: _check(
+                      _sections.contains(s.groupLabel) ||
+                          _studentIds.contains(s.id),
+                    ),
+                    // Already on the list through their section.
+                    onTap: _sections.contains(s.groupLabel)
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _studentIds = {..._studentIds};
+                              if (!_studentIds.remove(s.id)) {
+                                _studentIds.add(s.id);
+                              }
+                            });
+                          },
                   ),
               ],
             ],

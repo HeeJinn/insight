@@ -16,6 +16,12 @@ import 'session_clock.dart';
 /// faces. Their placeholder face profiles can never be recognized.
 const bool demoSeedEnabled = kDebugMode && bool.fromEnvironment('INSIGHT_DEMO');
 
+/// The two sections the demo students are enrolled into.
+const _demoSections = {
+  'BS Computer Science · 3rd Year · Section A',
+  'BS Computer Science · 3rd Year · Section B',
+};
+
 final demoSeedProvider = FutureProvider<void>((ref) async {
   if (!demoSeedEnabled) return;
 
@@ -36,6 +42,7 @@ final demoSeedProvider = FutureProvider<void>((ref) async {
       startMinuteOfDay: (minute - 25).clamp(0, 1439),
       endMinuteOfDay: (minute + 65).clamp(0, 1439),
       expected: 12,
+      sections: _demoSections,
     );
     await sessions.addSession(
       SessionEntry(
@@ -45,6 +52,7 @@ final demoSeedProvider = FutureProvider<void>((ref) async {
         startMinuteOfDay: (minute - 200).clamp(0, 1439),
         endMinuteOfDay: (minute - 110).clamp(0, 1439),
         expected: 10,
+        sections: {_demoSections.first},
       ),
     );
     await sessions.addSession(running);
@@ -56,6 +64,7 @@ final demoSeedProvider = FutureProvider<void>((ref) async {
         startMinuteOfDay: (minute + 90).clamp(0, 1439),
         endMinuteOfDay: (minute + 180).clamp(0, 1439),
         expected: 12,
+        sections: _demoSections,
       ),
     );
   } else {

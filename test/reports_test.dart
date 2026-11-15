@@ -39,6 +39,7 @@ void main() {
     endMinuteOfDay: 10 * 60,
     expected: 4,
     lateAfterMinutes: 10,
+    studentIds: {'a', 'b', 'c', 'd'},
   );
   Attendance at(
     String id,

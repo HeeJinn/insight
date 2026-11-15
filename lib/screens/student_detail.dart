@@ -175,6 +175,18 @@ class _DetailBody extends StatelessWidget {
                     ),
                   ],
                 ),
+                Consumer(
+                  builder: (context, ref, _) => SubjectsSection(
+                    group: student.groupLabel,
+                    picked: {
+                      for (final s in ref.watch(sessionsProvider))
+                        if (s.studentIds.contains(student.id)) s.id,
+                    },
+                    onToggle: (id, on) => ref
+                        .read(sessionsProvider.notifier)
+                        .setStudent(id, student.id, on),
+                  ),
+                ),
                 InsightListSection(
                   header: 'Recent Check-ins',
                   dividerInset: 16,

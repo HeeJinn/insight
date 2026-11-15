@@ -86,7 +86,7 @@ class _KioskScreenState extends ConsumerState<KioskScreen> {
     if (!kDebugMode) return const {};
     ScanEvent fake(ScanEventKind kind) {
       final student = Student(
-        id: '21-0001-00042',
+        id: '21-0001-000042',
         name: 'Maria Santos',
         embeddings: [],
       );
@@ -364,8 +364,8 @@ class _InfoPanel extends StatelessWidget {
           if (!hasSchedule || active != null)
             _PresentMeter(
               present: records.map((r) => r.studentId).toSet().length,
-              // No "of N" without a class list or typed headcount.
-              expected: active?.headcount(0) ?? 0,
+              // No "of N" without a session.
+              expected: active?.headcount(studentsBox.values) ?? 0,
             ),
         ],
       ),

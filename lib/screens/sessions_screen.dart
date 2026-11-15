@@ -149,7 +149,9 @@ class _SessionsBody extends StatelessWidget {
           ),
           footer: todays.isEmpty
               ? null
-              : 'A one-time session overrides the weekly schedule while it runs.',
+              : 'A one-time session overrides the weekly schedule while it '
+                    'runs. Nobody can check in to a session with no class '
+                    'list.',
           children: todays.isEmpty
               ? [
                   InsightRow(
@@ -185,6 +187,7 @@ class _SessionsBody extends StatelessWidget {
                   ),
                   title: s.title,
                   subtitle: [
+                    if (!s.hasClassList) _noList,
                     formatWeekdays(s.weekdays),
                     if (s.room.isNotEmpty) s.room,
                   ].join(' · '),
@@ -205,6 +208,7 @@ class _SessionsBody extends StatelessWidget {
                   ),
                   title: s.title,
                   subtitle: [
+                    if (!s.hasClassList) _noList,
                     formatRecurrence(s, now),
                     if (s.room.isNotEmpty) s.room,
                   ].join(' · '),
@@ -235,9 +239,13 @@ class _SessionsBody extends StatelessWidget {
     );
   }
 
+  /// Nobody can check in to a session until it has a class list.
+  static const _noList = '⚠ No class list';
+
   String? _todaySubtitle(SessionEntry s, int checkedIn) {
     final started = minuteOfDay(now) >= s.startMinuteOfDay;
     final parts = [
+      if (!s.hasClassList) _noList,
       if (s.isOneOff) 'One-time',
       if (s.room.isNotEmpty) s.room,
       if (started) '$checkedIn checked in',

@@ -208,8 +208,7 @@ class ReportData {
     }
 
     // Presence: on each class day, the share of the class checked in.
-    final expected =
-        byTitle[session]?.headcount(students.length) ?? students.length;
+    final expected = byTitle[session]?.headcount(students) ?? students.length;
     double? rateFor(List<Attendance> records) {
       if (expected == 0) return null;
       final perDay = <DateTime, Set<String>>{};
@@ -265,7 +264,7 @@ class ReportData {
       final avg =
           perDay.values.map((s) => s.length).reduce((a, b) => a + b) /
           perDay.length;
-      final exp = byTitle[title]?.headcount(students.length) ?? students.length;
+      final exp = byTitle[title]?.headcount(students) ?? students.length;
       sessionReports.add(
         SessionReport(
           title: title,
@@ -280,7 +279,7 @@ class ReportData {
 
     final classDaySet = current.map((a) => day(a.timestamp)).toSet();
     // Which sessions met each day, so a student only counts as absent from
-    // classes on their own class list (sessions without one: everyone).
+    // classes on their own class list.
     final metOn = <DateTime, Set<String?>>{};
     for (final a in current) {
       (metOn[day(a.timestamp)] ??= {}).add(a.sessionTitle);
@@ -292,7 +291,7 @@ class ReportData {
           .where(
             (e) =>
                 (since == null || !e.key.isBefore(since)) &&
-                e.value.any((t) => byTitle[t]?.admits(s.id) ?? true) &&
+                e.value.any((t) => byTitle[t]?.admits(s) ?? true) &&
                 !(excusedByDay[e.key]?.contains(s.id) ?? false),
           )
           .length;

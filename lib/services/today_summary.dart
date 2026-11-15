@@ -14,6 +14,7 @@ class TodaySummary {
     required this.checkedInToday,
     required this.lateToday,
     required this.enrolled,
+    required this.onListNow,
     required this.averageScanMs,
     required this.notCheckedIn,
     required this.excusedNow,
@@ -63,7 +64,7 @@ class TodaySummary {
         students
             .where((s) => !presentIds.contains(s.id))
             .where((s) => !excusedIds.contains(s.id))
-            .where((s) => active?.admits(s.id) ?? true)
+            .where((s) => active?.admits(s) ?? true)
             .toList()
           ..sort(
             (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
@@ -78,6 +79,7 @@ class TodaySummary {
       checkedInToday: todays.map((a) => a.studentId).toSet().length,
       lateToday: late,
       enrolled: students.length,
+      onListNow: active?.headcount(students) ?? students.length,
       averageScanMs: latencies.isEmpty
           ? null
           : latencies.reduce((a, b) => a + b) ~/ latencies.length,
@@ -100,10 +102,14 @@ class TodaySummary {
   final int checkedInToday;
   final int lateToday;
   final int enrolled;
+
+  /// Students on the running session's class list, or everyone enrolled
+  /// when no session is running.
+  final int onListNow;
   final int? averageScanMs;
 
   /// Students on the running session's class list (everyone enrolled when
-  /// it has none) without a check-in for it.
+  /// no session is running) without a check-in for it.
   final List<Student> notCheckedIn;
 
   /// Students excused from the running session.
@@ -111,7 +117,6 @@ class TodaySummary {
 
   int get presentNow => activeRecords.map((a) => a.studentId).toSet().length;
 
-  /// The running session's headcount, or everyone enrolled, less anyone
-  /// excused.
-  int get expectedNow => (active?.headcount(enrolled) ?? enrolled) - excusedNow;
+  /// [onListNow] less anyone excused.
+  int get expectedNow => onListNow - excusedNow;
 }
