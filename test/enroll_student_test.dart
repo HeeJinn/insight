@@ -71,25 +71,25 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
-    expect(find.text('Enter the full ID, like 00-0000-00000.'), findsOneWidget);
+    expect(find.text('Enter the full ID, like 00-0000-000000.'), findsOneWidget);
 
     await tester.runAsync(
       () => data.students.put(
-        '21-0123-45678',
-        Student(id: '21-0123-45678', name: 'Taken', embeddings: []),
+        '21-0123-456789',
+        Student(id: '21-0123-456789', name: 'Taken', embeddings: []),
       ),
     );
     addTearDown(
-      () => tester.runAsync(() => data.students.delete('21-0123-45678')),
+      () => tester.runAsync(() => data.students.delete('21-0123-456789')),
     );
-    await tester.enterText(fields.at(1), '21012345678');
+    await tester.enterText(fields.at(1), '210123456789');
     await tester.pump();
-    expect(find.text('21-0123-45678'), findsOneWidget);
+    expect(find.text('21-0123-456789'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     expect(
-      find.text('A student with ID 21-0123-45678 is already enrolled.'),
+      find.text('A student with ID 21-0123-456789 is already enrolled.'),
       findsOneWidget,
     );
     expect(find.text('Add a Student'), findsOneWidget);

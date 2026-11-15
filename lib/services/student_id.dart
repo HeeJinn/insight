@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
-/// The school's student ID format: eleven digits grouped 2-4-5.
-const studentIdFormat = '00-0000-00000';
+/// The school's student ID format: twelve digits grouped 2-4-6.
+const studentIdFormat = '00-0000-000000';
 
-final _validId = RegExp(r'^\d{2}-\d{4}-\d{5}$');
+final _validId = RegExp(r'^\d{2}-\d{4}-\d{6}$');
 final _nonDigits = RegExp(r'\D');
 
 bool isValidStudentId(String id) => _validId.hasMatch(id);
@@ -21,14 +21,14 @@ bool matchesStudentId(String id, String query) {
 }
 
 /// Lays out typed or pasted digits as a student ID: the dashes appear on
-/// their own and input stops at eleven digits. The cursor stays after the
+/// their own and input stops at twelve digits. The cursor stays after the
 /// same digit it followed, so editing mid-ID works.
 class StudentIdFormatter extends TextInputFormatter {
   const StudentIdFormatter();
 
-  static const _maxDigits = 11;
+  static const _maxDigits = 12;
 
-  /// "21012345678" → "21-0123-45678"; shorter input gets the dashes it has
+  /// "210123456789" → "21-0123-456789"; shorter input gets the dashes it has
   /// reached.
   static String format(String digits) {
     final out = StringBuffer();
