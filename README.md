@@ -81,6 +81,18 @@ If you change a Hive model in `lib/models/`, regenerate its adapter:
 dart run build_runner build
 ```
 
+### Docker (CI)
+
+The same checks and APK builds can run in a pinned Flutter + Android SDK container, without a local Flutter install. Give Docker at least 6 GB of memory (Settings → Resources).
+
+```bash
+docker build -t insight-ci .
+docker run --rm insight-ci                                     # flutter analyze && flutter test
+docker run --rm -v "$PWD/build:/app/build" insight-ci flutter build apk --release
+```
+
+PowerShell uses `-v "${PWD}/build:/app/build"`. The image covers the Linux toolchains; iOS and macOS builds still need a Mac.
+
 ## Project layout
 
 ```
